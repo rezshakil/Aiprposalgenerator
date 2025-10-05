@@ -1,0 +1,234 @@
+// pages/GenerateProposal.tsx
+import React, { useState } from "react";
+
+type ApiResponse = {
+  doc_url?: string;
+  deck_url?: string;
+  message?: string;
+  error?: string;
+};
+
+export default function GenerateProposalPage() {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<ApiResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      org_id: fd.get("org_id"),
+      type: fd.get("type") || "proposal",
+      client: {
+        industry: fd.get("industry"),
+        goals: fd.get("goals"),
+        product: fd.get("product"),
+        budget: fd.get("budget"),
+        timeline: fd.get("timeline"),
+      },
+      user_email: fd.get("email"),
+      // optional brand overrides from Lovable profile
+      brand_override: {
+        tone: fd.get("tone") || undefined,
+        brand_name: fd.get("brand_name") || undefined,
+      },
+    };
+
+    try {
+      const res = await fetch("https://your-n8n-domain.com/webhook/generate-proposal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `HTTP ${res.status}`);
+      }
+
+      const data: ApiResponse = await res.json().catch(() => ({}));
+      setResult(data);
+    } catch (err: any) {
+      setError(err?.message || "Request failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto p-6">
+      <h1 className="text-2xl font-semibold mb-4">Generate a client proposal</h1>
+      <p className="text-sm text-gray-600 mb-6">
+        Fill the brief and we’ll create a tailored, on-brand proposal in minutes.
+      </p>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium">Your email</label>
+            <input name="email" type="email" required className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Org ID</label>
+            <input name="org_id" placeholder="123" required className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Client industry</label>
+            <input name="industry" placeholder="SaaS" required className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Goals</label>
+            <input name="goals" placeholder="Increase lead conversion" required className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Product/Service</label>
+            <input name="product" placeholder="CRM platform" required className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Budget</label>
+            <input name="budget" placeholder="10000" className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Timeline</label>
+            <input name="timeline" placeholder="Q4 2025" className="border p-2 w-full" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium">Type</label>
+            <select name="type" className="border p-2 w-full" defaultValue="proposal">
+              <option value="proposal">Proposal (Doc)</option>
+              <option value="deck">Pitch deck (Slides)</option>
+              <option value="both">Both</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Optional brand overrides for quick testing */}
+        <details className="border rounded p-3">
+          <summary className="cursor-pointer font-medium">Optional brand overrides</summary>
+          <div className="grid grid-cols-2 gap-4 mt-3">
+            <div>
+              <label className="block text-sm font-medium">Brand name</label>
+              <input name="brand_name" placeholder="GrowthFlow" className="border p-2 w-full" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Tone</label>
+              <input name="tone" placeholder="professional, persuasive" className="border p-2 w-full" />
+            </div>
+          </div>
+        </details>
+
+        <button
+          type="submit"
+          className="bg-blue-600 text-white px-4 py-2 rounded"
+          disabled={loading}
+        >
+          {loading ? "Generating…" : "Generate"}
+        </button>
+      </form>
+
+      {/* Status and results */}
+      <div className="mt-6">
+        {error && <div className="text-red-600">❌ {error}</div>}
+        {result && (
+          <div className="border rounded p-4 mt-2">
+            <h2 className="text-lg font-semibold mb-2">Your proposal is ready</h2>
+            {result.doc_url ? (
+              <p>
+                <a className="text-blue-600 underline" href={result.doc_url} target="_blank" rel="noreferrer">
+                  Open proposal (Google Doc)
+                </a>
+              </p>
+            ) : (
+              <p className="text-gray-600">Doc link will be emailed.</p>
+            )}
+            {result.deck_url && (
+              <p className="mt-2">
+                <a className="text-blue-600 underline" href={result.deck_url} target="_blank" rel="noreferrer">
+                  Open deck (Google Slides)
+                </a>
+              </p>
+            )}
+            {result.message && <p className="mt-2 text-gray-700">{result.message}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+{
+  "name": "GenerateProposalAction",
+  "type": "REST",
+  "config": {
+    "method": "POST",
+    "url": "https://n8n.srv1014037.hstgr.cloud/webhook/generate-proposal",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "org_id": "{{state.org_id || form.org_id}}",
+      "type": "{{state.type || form.type || 'proposal'}}",
+      "client": {
+        "industry": "{{form.industry}}",
+        "goals": "{{form.goals}}",
+        "product": "{{form.product}}",
+        "budget": "{{form.budget}}",
+        "timeline": "{{form.timeline}}"
+      },
+      "user_email": "{{form.email}}",
+      "brand_override": {
+        "brand_name": "{{form.brand_name}}",
+        "tone": "{{form.tone}}"
+      }
+    }
+  },
+  "onSuccess": [
+    { "setState": { "key": "doc_url", "value": "{{response.doc_url}}" } },
+    { "setState": { "key": "deck_url", "value": "{{response.deck_url}}" } },
+    { "toast": { "type": "success", "message": "Proposal generated successfully" } }
+  ],
+  "onError": [
+    { "toast": { "type": "error", "message": "{{error.message || 'Failed to generate proposal'}}" } }
+  ]
+}
+
+// pages/_init.ts
+export default function init({ user, setState }: any) {
+  if (user?.org_id) setState("org_id", user.org_id);
+}
+
+// components/SuccessModal.tsx
+import React from "react";
+
+export default function SuccessModal({ doc_url, deck_url, onClose }: any) {
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
+      <div className="bg-white rounded p-6 max-w-md w-full">
+        <h3 className="text-xl font-semibold mb-3">Your proposal is ready</h3>
+        {doc_url ? (
+          <a className="text-blue-600 underline" href={doc_url} target="_blank" rel="noreferrer">
+            Open proposal (Google Doc)
+          </a>
+        ) : (
+          <p className="text-gray-600">Doc link will be emailed.</p>
+        )}
+        {deck_url && (
+          <p className="mt-2">
+            <a className="text-blue-600 underline" href={deck_url} target="_blank" rel="noreferrer">
+              Open deck (Google Slides)
+            </a>
+          </p>
+        )}
+        <button className="mt-4 bg-gray-800 text-white px-3 py-2 rounded" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
